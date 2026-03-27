@@ -1,0 +1,25 @@
+name: Java CI
+
+on:
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: eclipse-temurin:21-jdk
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Set permissions
+      run: chmod +x mvnw
+
+    - name: Build project
+      run: ./mvnw clean package
+
+    - name: Save Artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: my-app-jar
+        path: target/*.jar
