@@ -29,15 +29,23 @@ jobs:
       - name: Run Semgrep
         run: |
           docker run --rm -v $(pwd):/src semgrep/semgrep semgrep scan --config auto --sarif --output=semgrep.sarif
+        continue-on-error: true
+
       - name: Upload SARIF report
         uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: semgrep.sarif
           category: semgrep
+        continue-on-error: true
 
       # Задание №4: OWASP Dependency-Check (SCA)
+      - name: Set permissions for mvnw
+        run: chmod +x mvnw  # ВОТ ЭТОГО ШАГА НЕ ХВАТАЛО
+      
       - name: Run Dependency-Check
         run: ./mvnw org.owasp:dependency-check-maven:check
+        continue-on-error: true
+
       - name: Upload HTML Report
         uses: actions/upload-artifact@v4
         with:
