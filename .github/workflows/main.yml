@@ -1,0 +1,73 @@
+name: Full Security Pipeline
+
+on:
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+      - run: chmod +x mvnw
+      - run: ./mvnw clean package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-jar
+          path: target/*.jar
+
+  security-scans:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      
+      # Задание 3: SAST
+      - name: Semgrep SAST
+        run: docker run --rm -v $(pwd):/src semgrep/semgrep semgrep scan --config auto --sarif --output=semgrep.sarif
+        continue-on-error: true
+      - uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: semgrep.sarif
+          category: semgrep
+
+      # Задание 4: SCA
+      - name: Set permissions
+        run: chmod +x mvnw
+      - name: Dependency Check
+        run: ./mvnw org.owasp:dependency-check-maven:check
+        continue-on-error: true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sca-report
+          path: target/dependency-check-report.html
+
+  dast-scan:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download jar
+        uses: actions/download-artifact@v4
+        with:
+          name: app-jar
+          path: target/
+      - name: Run App and Scan
+        run: |
+          java -jar target/*.jar &
+          sleep 30
+          # Запуск ZAP DAST
+          docker run --rm -t --network="host" -v $(pwd):/zap/wrk/:rw zaproxy/zap-stable zap-baseline.py -t http://localhost:8080 -r report-baseline.html || true
+      - name: Upload DAST Report
+        uses: actions/upload-artifact@v4
+        with:
+          name: dast-report
+          path: report-baseline.html
