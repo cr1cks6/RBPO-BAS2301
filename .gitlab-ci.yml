@@ -1,0 +1,52 @@
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main"
+
+stages:
+  - build
+  - test
+
+# Задание №2: Сборка
+build-job:
+  stage: build
+  image: eclipse-temurin:21-jdk
+  tags:
+    - linux
+    - bas2301
+  script:
+    - chmod +x ./mvnw
+    - ./mvnw clean package
+  artifacts:
+    paths:
+      - target/*.jar
+
+# Задание №3: Сканирование кода (SAST)
+semgrep-sast:
+  stage: test
+  image: semgrep/semgrep
+  tags:
+    - linux
+    - bas2301
+  script:
+    - semgrep scan --config auto --gitlab-sast --output gl-sast-report.json
+  artifacts:
+    reports:
+      sast: gl-sast-report.json
+  allow_failure: true
+
+# Задание №4: Сканирование зависимостей (SCA)
+dependency-check:
+  stage: test
+  image: eclipse-temurin:21-jdk
+  tags:
+    - linux
+    - bas2301
+  script:
+    - chmod +x ./mvnw
+    # Запускаем плагин OWASP (мы добавим его в pom.xml на следующем шаге)
+    - ./mvnw org.owasp:dependency-check-maven:check
+  artifacts:
+    paths:
+      - target/dependency-check-report.html
+    expire_in: 1 week
+  allow_failure: true
